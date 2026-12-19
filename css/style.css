@@ -76,7 +76,7 @@ img { max-width: 100%; }
 }
 .fab svg { width: 30px; height: 30px; display: block; }
 .fab:active { transform: scale(.93); }
-body[data-page="deck"] .fab, body[data-page="settings"] .fab { display: none; }
+body[data-page="decks"] .fab, body[data-page="deck"] .fab, body[data-page="settings"] .fab { display: none; }
 
 /* ---------- Pagine ---------- */
 main { padding-bottom: calc(100px + var(--safe-b)); }
@@ -89,7 +89,7 @@ main { padding-bottom: calc(100px + var(--safe-b)); }
 .search:focus-within { border-color: var(--accent); }
 .search.big { height: 54px; border-radius: 27px; }
 .search-row { display: flex; gap: 8px; align-items: center; }
-.search-row .search { flex: 1; }
+.search-row .search { flex: 1; min-width: 0; }
 .search-wrap { position: relative; }
 .suggest {
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; max-height: 50vh; overflow: auto;
@@ -129,6 +129,8 @@ main { padding-bottom: calc(100px + var(--safe-b)); }
 .seg button { flex: 1; border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font-weight: 600; color: var(--muted); }
 .seg button.on { background: var(--card2); color: var(--text); }
 .summary { margin: 0 2px 8px; }
+.list-top { margin-top: 12px; }
+.seg button .ic { width: 16px; height: 16px; vertical-align: -3px; }
 
 /* Liste */
 .cards.list { display: flex; flex-direction: column; gap: 6px; }
@@ -285,7 +287,7 @@ h4 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-transform: u
 .row-mini { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 
 /* Cartelle */
-.folder-item { display: flex; align-items: center; gap: 8px; padding: 6px; margin-bottom: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.folder-item { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; display: flex; align-items: center; gap: 8px; padding: 6px; margin-bottom: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .handle { display: grid; place-items: center; touch-action: none; color: var(--muted); cursor: grab; padding: 6px; }
 .handle .ic { width: 20px; height: 20px; }
 .drag-ghost { position: fixed; z-index: 200; pointer-events: none; opacity: .92; box-shadow: 0 12px 30px rgba(0,0,0,.6); transform: scale(1.03); }
@@ -310,7 +312,7 @@ h4 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); text-transform: u
 .zone-h { margin: 2px 4px 8px; font-size: 15px; display: flex; gap: 8px; }
 .zone-empty { margin: 4px; }
 .commander-slot { padding: 6px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, var(--yellow) 10%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 40%, transparent); }
-.deck-row-item { display: flex; align-items: center; gap: 6px; padding: 4px 2px; border-bottom: 1px solid var(--line); background: var(--bg2); }
+.deck-row-item { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: flex; align-items: center; gap: 6px; padding: 4px 2px; border-bottom: 1px solid var(--line); background: var(--bg2); }
 .deck-row-item:last-child { border-bottom: 0; }
 .qctl { display: inline-flex; align-items: center; background: var(--card); border-radius: 10px; flex: none; }
 .qctl button { width: 30px; height: 32px; border: 0; background: transparent; display: grid; place-items: center; }

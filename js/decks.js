@@ -48,15 +48,11 @@ export function renderDecks(view) {
     <div class="page">
       <div class="search-row">
         <div class="search">${icon('search')}<input type="search" placeholder="Cerca mazzo" autocomplete="off"></div>
+        <button class="icon-btn square" data-act="sort" aria-label="Ordine">${icon('sort')}</button>
+        <button class="icon-btn square" data-act="view" aria-label="Lista o griglia"></button>
         <button class="icon-btn square accent" data-act="new" aria-label="Nuovo mazzo">${icon('plus')}</button>
       </div>
-      <div class="toolbar4">
-        <button data-act="import" aria-label="Importa da file .txt">${icon('upload')}</button>
-        <button data-act="paste" aria-label="Incolla lista">${icon('copy')}</button>
-        <button data-act="sort" aria-label="Ordine">${icon('sort')}</button>
-        <button data-act="view" aria-label="Lista o griglia"></button>
-      </div>
-      <div class="cards decks"></div>
+      <div class="cards decks list-top"></div>
     </div>`;
   const input = $('input', view);
   const draw = () => {
@@ -66,9 +62,9 @@ export function renderDecks(view) {
     const by = { new: (a, b) => b.updated - a.updated, old: (a, b) => a.updated - b.updated, az: (a, b) => a.name.localeCompare(b.name, 'it'), za: (a, b) => b.name.localeCompare(a.name, 'it') };
     decks.sort(by[ui.deckSort] || by.new);
     const box = $('.cards', view);
-    box.className = 'cards decks ' + (ui.deckView === 'grid' ? 'grid2' : 'list');
+    box.className = 'cards decks list-top ' + (ui.deckView === 'grid' ? 'grid2' : 'list');
     if (!decks.length) {
-      box.innerHTML = `<div class="empty">${icon('deck')}<p>${state.decks.length ? 'Nessun mazzo trovato.' : 'Nessun mazzo.<br>Crea un mazzo con <b>+</b> o importa una lista .txt.'}</p></div>`;
+      box.innerHTML = `<div class="empty">${icon('deck')}<p>${state.decks.length ? 'Nessun mazzo trovato.' : 'Nessun mazzo.<br>Crea un mazzo con <b>+</b>: dentro il mazzo potrai anche importare una lista .txt.'}</p></div>`;
       return;
     }
     box.innerHTML = decks.map(d => {
@@ -91,8 +87,6 @@ export function renderDecks(view) {
     if (act === 'new') newDeck();
     else if (act === 'view') { ui.deckView = ui.deckView === 'grid' ? 'list' : 'grid'; save(); }
     else if (act === 'sort') { const v = await choiceSheet('Ordina per', SORTS, ui.deckSort); if (v) { ui.deckSort = v; save(); } }
-    else if (act === 'import') { const t = await pickFile('.txt,.dec,.dek,text/plain'); if (t) importDialog(t); }
-    else if (act === 'paste') importDialog('');
   });
   draw();
   return onChange(draw);
@@ -166,7 +160,7 @@ async function importDialog(text) {
   });
 }
 
-async function addLines(d, lines) {
+async function addLines(d, lines, merge = false) {
   const ids = lines.map(l => l.set && l.num ? { set: l.set.toLowerCase(), collector_number: l.num } : (l.set ? { name: l.name, set: l.set.toLowerCase() } : { name: l.name }));
   const { data } = await sf.collection(ids);
   const missing = [];
@@ -176,7 +170,7 @@ async function addLines(d, lines) {
       || data.find(x => norm(x.name) === n || norm(x.name.split(' // ')[0]) === n);
     if (!c) { missing.push(l.name); continue; }
     const zone = l.zone === 'commander' ? 'main' : l.zone;
-    const ex = d.cards.find(x => x.oracleId === c.oracle_id && x.zone === zone && x.sid === c.id);
+    const ex = d.cards.find(x => x.oracleId === c.oracle_id && x.zone === zone && (merge || x.sid === c.id));
     if (ex) ex.qty += l.qty;
     else { const e = entryFrom(c); e.qty = l.qty; e.zone = zone; d.cards.push(e); if (l.zone === 'commander' && !d.commander) d.commander = e.key; }
   }
@@ -206,7 +200,7 @@ export function renderDeck(view, id) {
       <div class="deck-head">
         <a href="#/decks" class="icon-btn" aria-label="Indietro"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></a>
         <div class="grow"><h1 class="deck-title"></h1><div class="deck-sub muted small"></div></div>
-        <button class="icon-btn" data-act="export" aria-label="Esporta">${icon('download')}</button>
+        <button class="icon-btn" data-act="export" aria-label="Importa o esporta">${icon('impexp')}</button>
         <button class="icon-btn" data-act="edit" aria-label="Modifica mazzo">${icon('edit')}</button>
       </div>
       <div class="search-row">
@@ -361,7 +355,7 @@ export function renderDeck(view, id) {
 
   // --- drag & drop fra Main / Side / Maybe ---
   sortable(lists, {
-    handle: '.handle', item: '[data-drag-id]', zones: '.zone-drop', longPress: it => it.classList.contains('deck-tilecard') ? 280 : 0,
+    item: '[data-drag-id]', zones: '.zone-drop', longPress: (it, e) => e.target.closest('.deck-row-item .handle') ? 0 : 280,
     onDrop: async ({ id, zone }) => {
       if (!zone) return;
       const to = zone.dataset.zone;
@@ -451,15 +445,48 @@ function editDeck(d) {
   });
 }
 
+// Importa / esporta dentro il mazzo
 function exportDeck(d) {
   const txt = exportText(d);
   const body = document.createElement('div');
-  body.innerHTML = `<textarea rows="12" readonly></textarea>`;
-  $('textarea', body).value = txt;
-  modal({
-    title: 'Esporta mazzo', body, cls: 'wide', actions: [
-      { html: `${icon('copy')} Copia`, cls: '', onClick: async () => { try { await navigator.clipboard.writeText(txt); toast('Lista copiata', 'ok'); } catch (e) { $('textarea', body).select(); } } },
-      { html: `${icon('download')} Scarica .txt`, cls: 'primary', onClick: () => download(`${d.name.replace(/[^\w\- ]+/g, '').trim() || 'mazzo'}.txt`, txt) }
-    ]
+  body.innerHTML = `
+    <div class="seg full"><button data-tab="exp" class="on">${icon('download')} Esporta</button><button data-tab="imp">${icon('upload')} Importa</button></div>
+    <div data-pane="exp"><textarea rows="12" readonly></textarea></div>
+    <div data-pane="imp" hidden>
+      <button type="button" class="btn ghost" data-file>${icon('upload')} Carica file .txt</button>
+      <label class="ed-row col"><span class="lbl">Oppure incolla la lista (una carta per riga, es. "4 Lightning Bolt")</span>
+        <textarea rows="10" placeholder="Deck&#10;4 Lightning Bolt&#10;&#10;Sideboard&#10;2 Duress"></textarea></label>
+      <label class="switch"><input type="checkbox" data-replace><span></span> Sostituisci le carte attuali del mazzo</label>
+    </div>`;
+  const [expTa, impTa] = $$('textarea', body);
+  expTa.value = txt;
+  const m = modal({ title: d.name, body, cls: 'wide', actions: [
+    { html: `${icon('copy')} Copia`, cls: '', onClick: async () => { try { await navigator.clipboard.writeText(txt); toast('Lista copiata', 'ok'); } catch (e) { expTa.select(); } } },
+    { html: `${icon('download')} Scarica .txt`, cls: 'primary', onClick: () => download(`${d.name.replace(/[^\w\- ]+/g, '').trim() || 'mazzo'}.txt`, txt) },
+    { label: 'Importa', cls: 'primary', onClick: async m => {
+      const lines = parseList(impTa.value);
+      if (!lines.length) return toast('Nessuna carta trovata nel testo', 'error');
+      const btn = m.foot.lastChild; btn.disabled = true; btn.textContent = 'Cerco le carte…';
+      try {
+        if ($('[data-replace]', body).checked) { d.cards = []; d.commander = null; d.cover = null; }
+        if (d.format === 'Standard' && lines.some(l => l.zone === 'commander')) d.format = 'Commander';
+        const missing = await addLines(d, lines, true);
+        touch(d); m.close();
+        if (missing.length) toast(`Non trovate: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}`, 'error');
+        else toast(`Importate ${lines.reduce((s, l) => s + l.qty, 0)} carte`, 'ok');
+      } catch (e) { toast('Importazione non riuscita: ' + e.message, 'error'); btn.disabled = false; btn.textContent = 'Importa'; }
+    } }
+  ] });
+  const btns = [...m.foot.children];
+  const show = t => {
+    $$('[data-tab]', body).forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    $$('[data-pane]', body).forEach(p => p.hidden = p.dataset.pane !== t);
+    btns[0].hidden = btns[1].hidden = t !== 'exp';
+    btns[2].hidden = t !== 'imp';
+  };
+  body.addEventListener('click', async e => {
+    const tb = e.target.closest('[data-tab]'); if (tb) return show(tb.dataset.tab);
+    if (e.target.closest('[data-file]')) { const t = await pickFile('.txt,.dec,.dek,text/plain'); if (t) impTa.value = t; }
   });
+  show('exp');
 }

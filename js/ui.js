@@ -33,6 +33,7 @@ const P = {
   flash: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  impexp: '<path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
   zone: '<path d="M4 6h16M4 12h10M4 18h6"/>',
@@ -195,7 +196,7 @@ export function sortable(container, { handle, item = '[data-drag-id]', zones, on
     };
     let timer = null;
     const sx = e.clientX, sy = e.clientY;
-    const lp = typeof longPress === 'function' ? longPress(it) : longPress;
+    const lp = typeof longPress === 'function' ? longPress(it, e) : longPress;
     if (lp) timer = setTimeout(start, lp); else { e.preventDefault(); start(); }
     const move = ev => {
       if (!drag) {
@@ -215,7 +216,10 @@ export function sortable(container, { handle, item = '[data-drag-id]', zones, on
         zone.classList.add('drop-over');
         const sibs = $$(item, zone).filter(x => x !== drag.it);
         drag.before = sibs.find(s => { const r = s.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }) || null;
-        if (!zones) zone.insertBefore(drag.it, drag.before);
+        if (!zones) {
+          if (drag.before) drag.before.parentNode.insertBefore(drag.it, drag.before);
+          else { const all = $$(item, zone); const last = all[all.length - 1]; if (last && last !== drag.it) last.after(drag.it); }
+        }
       }
       // scorrimento automatico vicino ai bordi
       if (ev.clientY < 70) window.scrollBy(0, -10); else if (ev.clientY > innerHeight - 70) window.scrollBy(0, 10);

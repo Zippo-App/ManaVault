@@ -97,10 +97,13 @@ export function cardPrice(c) {
   return p == null ? null : p;
 }
 
-// Aggiunge una carta: se esiste già identica (stessa stampa, lingua, foil, condizione, lista) aumenta la quantità
+// Due voci sono "copie" solo se tutti i campi coincidono: stessa stampa, lingua, condizione, lista
+// e stesso valore di foil. Una foil e una non foil restano sempre voci separate.
+export const sameCopy = (a, b) => a.sid === b.sid && a.lang === b.lang && !!a.foil === !!b.foil && a.cond === b.cond && a.list === b.list;
+
+// Aggiunge una carta: se esiste già una copia identica aumenta la quantità
 export function addCard(data, list = 'collection') {
-  const same = state.cards.find(x => x.sid === data.sid && x.lang === data.lang && !!x.foil === !!data.foil
-    && x.cond === data.cond && x.list === list);
+  const same = state.cards.find(x => sameCopy(x, { ...data, list }));
   if (same) {
     same.qty += data.qty || 1;
     same.added = Date.now();
@@ -116,6 +119,15 @@ export function updateCard(id, patch) {
   const c = state.cards.find(x => x.id === id);
   if (!c) return;
   Object.assign(c, patch);
+  // se dopo la modifica è identica a un'altra voce (foil compreso), le uniamo in una sola con quantità sommata
+  const twin = state.cards.find(x => x !== c && sameCopy(x, c));
+  if (twin) {
+    twin.qty += c.qty;
+    twin.folders = [...new Set([...(twin.folders || []), ...(c.folders || [])])];
+    state.cards = state.cards.filter(x => x !== c);
+    save();
+    return twin;
+  }
   save();
   return c;
 }

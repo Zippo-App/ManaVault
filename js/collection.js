@@ -129,8 +129,10 @@ function openEdit(id) {
       { label: 'Annulla', cls: 'ghost', onClick: m => m.close() },
       { label: 'Salva', cls: 'primary', onClick: m => {
         const d = ed.get();
-        updateCard(id, { ...d, id: c.id, list: c.list, folders: c.folders, added: c.added });
-        m.close(); toast('Modifiche salvate', 'ok'); openCardDetail(id);
+        const res = updateCard(id, { ...d, id: c.id, list: c.list, folders: c.folders, added: c.added });
+        m.close();
+        if (res && res.id !== id) toast(`Unita a una copia identica: ora ×${res.qty}`, 'ok'); else toast('Modifiche salvate', 'ok');
+        if (res) openCardDetail(res.id);
       } }
     ]
   });
@@ -171,7 +173,7 @@ function openFolders() {
           <span class="grow">${esc(f.name)} <small class="muted">${state.cards.filter(c => c.folders.includes(f.id)).length} carte</small></span>
           <button class="icon-btn" data-del="${f.id}" aria-label="Elimina">${icon('trash')}</button>
         </div>`).join('') || '<p class="muted">Nessuna cartella.</p>'}</div>
-      ${state.folders.length > 1 ? '<p class="muted small">Trascina dalla maniglia per cambiare l\'ordine.</p>' : ''}`;
+      ${state.folders.length > 1 ? '<p class="muted small">Tieni premuta una cartella e trascinala per cambiare l\'ordine.</p>' : ''}`;
   };
   draw();
   body.addEventListener('submit', e => {
@@ -190,7 +192,9 @@ function openFolders() {
     save(); draw();
   });
   sortable(body, {
-    handle: '.handle', item: '[data-drag-id]',
+    item: '[data-drag-id]',
+    // dalla maniglia si trascina subito, dal resto della riga tenendo premuto un attimo
+    longPress: (it, e) => e.target.closest('.handle') ? 0 : 220,
     onDrop: ({ order }) => { state.folders.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); save(); }
   });
   modal({ title: 'Cartelle', body, cls: 'sheet' });
@@ -242,7 +246,7 @@ function openFilter() {
 export function openStats() {
   const cards = state.cards.filter(c => c.list === 'collection');
   const total = cards.reduce((s, c) => s + c.qty, 0);
-  const unique = new Set(cards.map(c => c.oracleId || c.name)).size;
+  const unique = cards.length; // ogni voce è una carta diversa (foil e non foil contano separatamente)
   const value = cards.reduce((s, c) => s + (cardPrice(c) || 0) * c.qty, 0);
   const dist = { W: 0, U: 0, B: 0, R: 0, G: 0, M: 0, C: 0 };
   const curve = [0, 0, 0, 0, 0, 0, 0, 0];
