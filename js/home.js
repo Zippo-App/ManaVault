@@ -9,7 +9,7 @@ export function renderHome(view) {
     <section class="home">
       <div class="home-center">
         <img class="home-logo" src="img/logo.svg" alt="">
-        <h1 class="welcome">Bentornato, <span>${esc(name)}</span></h1>
+        <h1 class="welcome">${state.settings.gender === 'f' ? 'Bentornata' : 'Bentornato'}, <span>${esc(name)}</span></h1>
         <div class="search big">${icon('search')}<input type="search" placeholder="Cerca nella tua collezione" autocomplete="off" enterkeyhint="search"></div>
         <p class="home-meta muted small"></p>
       </div>

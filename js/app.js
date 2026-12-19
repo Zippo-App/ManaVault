@@ -35,11 +35,13 @@ $('#fab').addEventListener('click', () => openScanner());
   }, { passive: true });
   window.addEventListener('touchmove', e => {
     if (!mode) return;
+    if (mode === 'block') { e.preventDefault(); return; }
     const t = e.touches[0];
     const mx = t.clientX - sx, my = t.clientY - sy;
     if (mode === 'wait') {
       if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
-      if (Math.abs(my) > Math.abs(mx) || (opening ? mx < 0 : mx > 0)) { mode = null; return; }
+      if (Math.abs(my) > Math.abs(mx)) { mode = null; return; }
+      if (opening ? mx < 0 : mx > 0) { mode = opening ? null : 'block'; if (mode) e.preventDefault(); return; }
       mode = 'drag';
       drawer.hidden = false; drawer.classList.add('dragging', 'open');
       w = panel.getBoundingClientRect().width;
@@ -51,7 +53,7 @@ $('#fab').addEventListener('click', () => openScanner());
     drawer.style.background = `rgba(0,0,0,${0.55 * (1 + pos / w)})`;
   }, { passive: false });
   window.addEventListener('touchend', () => {
-    if (mode !== 'drag') { mode = null; return; }
+    if (mode !== 'drag') { mode = null; return; } // a menu aperto, verso destra non succede nulla
     mode = null;
     const stop = ev => { ev.preventDefault(); ev.stopPropagation(); };
     window.addEventListener('click', stop, { capture: true, once: true });

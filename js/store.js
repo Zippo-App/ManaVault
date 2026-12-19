@@ -4,7 +4,7 @@ const listeners = new Set();
 
 const defaults = () => ({
   version: 1,
-  settings: { name: '', vibrate: true, sound: false, ocrLang: 'eng+ita', defaultCond: 'NM', defaultLang: 'auto' },
+  settings: { name: '', gender: 'm', vibrate: true, sound: false, ocrLang: 'eng+ita', defaultCond: 'NM', defaultLang: 'auto' },
   cards: [],     // carte in collezione e wishlist
   folders: [],   // {id, name}
   decks: [],     // mazzi

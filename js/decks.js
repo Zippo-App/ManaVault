@@ -12,7 +12,18 @@ const TYPE_ORDER = [['Creature', 'Creature'], ['Planeswalker', 'Planeswalker'], 
 
 const isCommanderFormat = d => d.format === 'Commander' || d.format === 'Brawl';
 const isBasic = c => /Basic\b.*Land/.test(c.type || '') || /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(c.name);
-const maxCopies = (d, c) => isBasic(c) ? 999 : (isCommanderFormat(d) ? 1 : 4);
+// Formato del mazzo -> chiave delle legalità di Scryfall (Draft e Altro: nessun controllo)
+const LEGAL_KEY = { Standard: 'standard', Pioneer: 'pioneer', Modern: 'modern', Legacy: 'legacy', Vintage: 'vintage', Pauper: 'pauper', Commander: 'commander', Brawl: 'brawl' };
+// true = legale, false = non legale, null = non verificabile
+function legality(d, c) {
+  const key = LEGAL_KEY[d.format];
+  if (!key) return true;
+  const l = c.legal || c.legalities;
+  if (!l || !l[key]) return null;
+  return l[key] === 'legal' || l[key] === 'restricted';
+}
+const isRestricted = (d, c) => { const l = c.legal || c.legalities; const k = LEGAL_KEY[d.format]; return !!(l && k && l[k] === 'restricted'); };
+const maxCopies = (d, c) => isBasic(c) ? 999 : ((isCommanderFormat(d) || isRestricted(d, c)) ? 1 : 4);
 const mainType = t => (TYPE_ORDER.find(([k]) => (t || '').includes(k)) || ['Other', 'Altro'])[0];
 
 function counts(d) {
@@ -36,7 +47,7 @@ function entryFrom(card) {
   return {
     key: uid(), sid: f.sid, oracleId: f.oracleId, name: f.name, printedName: f.printedName, mana: f.mana, cmc: f.cmc,
     colors: f.colors, colorIdentity: f.colorIdentity, type: f.type, img: f.img, imgSmall: f.imgSmall, art: f.art,
-    set: f.set, num: f.num, qty: 1, zone: 'main'
+    set: f.set, num: f.num, legal: f.legal || null, qty: 1, zone: 'main'
   };
 }
 const touch = d => { d.updated = Date.now(); save(); };
@@ -151,10 +162,11 @@ async function importDialog(text) {
         let format = $('select', body).value;
         if (format === 'Standard' && lines.some(l => l.zone === 'commander')) format = 'Commander';
         const d = { id: uid(), name: $('input', body).value.trim() || 'Mazzo importato', format, commander: null, cover: null, cards: [], created: Date.now(), updated: Date.now() };
-        const missing = await addLines(d, lines);
+        const { missing, illegal } = await addLines(d, lines);
         state.decks.push(d); save(); m.close();
+        if (illegal.length) toast(`Non legali in ${d.format}, non aggiunte: ${illegal.slice(0, 4).join(', ')}${illegal.length > 4 ? '…' : ''}`, 'error');
         if (missing.length) toast(`Non trovate: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}`, 'error');
-        else toast('Mazzo importato', 'ok');
+        else if (!illegal.length) toast('Mazzo importato', 'ok');
         location.hash = '#/deck/' + d.id;
       } catch (e) { toast('Importazione non riuscita: ' + e.message, 'error'); btn.disabled = false; btn.textContent = 'Importa'; }
     } }]
@@ -164,18 +176,19 @@ async function importDialog(text) {
 async function addLines(d, lines, merge = false) {
   const ids = lines.map(l => l.set && l.num ? { set: l.set.toLowerCase(), collector_number: l.num } : (l.set ? { name: l.name, set: l.set.toLowerCase() } : { name: l.name }));
   const { data } = await sf.collection(ids);
-  const missing = [];
+  const missing = [], illegal = [];
   for (const l of lines) {
     const n = norm(l.name);
     const c = data.find(x => l.set && l.num && x.set === l.set.toLowerCase() && x.collector_number === l.num)
       || data.find(x => norm(x.name) === n || norm(x.name.split(' // ')[0]) === n);
     if (!c) { missing.push(l.name); continue; }
+    if (legality(d, { legalities: c.legalities }) === false) { illegal.push(c.name); continue; }
     const zone = l.zone === 'commander' ? 'main' : l.zone;
     const ex = d.cards.find(x => x.oracleId === c.oracle_id && x.zone === zone && (merge || x.sid === c.id));
     if (ex) ex.qty += l.qty;
     else { const e = entryFrom(c); e.qty = l.qty; e.zone = zone; d.cards.push(e); if (l.zone === 'commander' && !d.commander) d.commander = e.key; }
   }
-  return missing;
+  return { missing, illegal };
 }
 
 function exportText(d) {
@@ -262,6 +275,7 @@ export function renderDeck(view, id) {
       <span class="handle" aria-label="Trascina">${icon('drag')}</span>
       <span class="qctl"><button data-dq="-1" data-key="${c.key}">${icon('minus')}</button><b>${c.qty}</b><button data-dq="1" data-key="${c.key}">${icon('plus')}</button></span>
       <button class="dname" data-open="${c.key}"><span class="dn">${esc(c.printedName || c.name)}</span>${c.mana ? mana(c.mana, 'small') : ''}</button>
+      ${legality(d, c) === false ? '<span class="illegal">Non legale</span>' : ''}
       ${ownedHtml(c)}
     </div>`;
   const tileHtml = c => `
@@ -324,8 +338,12 @@ export function renderDeck(view, id) {
       if (it.length) addToDeck(it[0]); else toast('Carta non trovata', 'error');
     }
   });
-  function addToDeck(card) {
-    const e = entryFrom(card);
+  async function addToDeck(card) {
+    let e = entryFrom(card);
+    if (legality(d, e) === null && LEGAL_KEY[d.format]) {
+      try { const full = await sf.byId(e.sid); e = { ...e, legal: full.legalities }; } catch (err) { /* senza dati: la lasciamo passare */ }
+    }
+    if (legality(d, e) === false) return toast(`${e.printedName || e.name} non è legale in ${d.format}`, 'error');
     const ex = d.cards.find(x => x.zone === zoneTarget && (x.oracleId ? x.oracleId === e.oracleId : x.name === e.name));
     if (ex) {
       if (ex.qty >= maxCopies(d, ex)) return toast(`Massimo ${maxCopies(d, ex)} copie`, 'error');
@@ -447,6 +465,8 @@ function editDeck(d) {
         d.commander = ['Commander', 'Brawl'].includes(d.format) ? ($('[name=commander]', body).value || null) : null;
         d.cover = cover;
         touch(d); m.close();
+        const bad = d.cards.filter(c => legality(d, c) === false).length;
+        if (bad) toast(`${bad} carte non sono legali in ${d.format}: sono segnate in rosso`, 'error');
       } }
     ]
   });
@@ -477,10 +497,11 @@ function exportDeck(d) {
       try {
         if ($('[data-replace]', body).checked) { d.cards = []; d.commander = null; d.cover = null; }
         if (d.format === 'Standard' && lines.some(l => l.zone === 'commander')) d.format = 'Commander';
-        const missing = await addLines(d, lines, true);
+        const { missing, illegal } = await addLines(d, lines, true);
         touch(d); m.close();
+        if (illegal.length) toast(`Non legali in ${d.format}, non aggiunte: ${illegal.slice(0, 4).join(', ')}${illegal.length > 4 ? '…' : ''}`, 'error');
         if (missing.length) toast(`Non trovate: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}`, 'error');
-        else toast(`Importate ${lines.reduce((s, l) => s + l.qty, 0)} carte`, 'ok');
+        else if (!illegal.length) toast(`Importate ${lines.reduce((s, l) => s + l.qty, 0)} carte`, 'ok');
       } catch (e) { toast('Importazione non riuscita: ' + e.message, 'error'); btn.disabled = false; btn.textContent = 'Importa'; }
     } }
   ] });

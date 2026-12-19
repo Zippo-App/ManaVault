@@ -10,8 +10,11 @@ export function renderSettings(view) {
       <h1 class="page-title">Impostazioni</h1>
       <section class="card-box">
         <label class="ed-row col"><span class="lbl">Nome Planeswalker</span>
-          <input id="pwName" maxlength="30" placeholder="Planeswalker" value="${esc(s.name)}"></label>
-        <p class="muted small">Compare in Home: "Bentornato, ${esc(s.name || 'Planeswalker')}".</p>
+          <span class="name-row">
+            <input id="pwName" maxlength="30" placeholder="Planeswalker" value="${esc(s.name)}">
+            <button type="button" class="icon-btn square gender-btn" id="gender" aria-label="Uomo o donna"></button>
+          </span></label>
+        <p class="muted small" id="greetPreview"></p>
       </section>
 
       <section class="card-box">
@@ -51,7 +54,18 @@ export function renderSettings(view) {
   $('#defCond', view).value = s.defaultCond;
   $('#vib', view).checked = s.vibrate;
   $('#snd', view).checked = s.sound;
-  $('#pwName', view).addEventListener('input', e => { s.name = e.target.value.trim(); save(); });
+  const MALE = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5L20 4M15 4h5v5"/></svg>';
+  const FEMALE = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M12 15v7M9 19h6"/></svg>';
+  const syncName = () => {
+    const g = $('#gender', view);
+    g.innerHTML = s.gender === 'f' ? FEMALE : MALE;
+    g.classList.toggle('female', s.gender === 'f');
+    g.title = s.gender === 'f' ? 'Donna' : 'Uomo';
+    $('#greetPreview', view).textContent = `Compare in Home: "${s.gender === 'f' ? 'Bentornata' : 'Bentornato'}, ${s.name || 'Planeswalker'}".`;
+  };
+  syncName();
+  $('#gender', view).addEventListener('click', () => { s.gender = s.gender === 'f' ? 'm' : 'f'; save(); syncName(); });
+  $('#pwName', view).addEventListener('input', e => { s.name = e.target.value.trim(); save(); syncName(); });
   $('#ocrLang', view).addEventListener('change', e => { s.ocrLang = e.target.value; save(); toast('Ricarica la pagina per applicare'); });
   $('#defCond', view).addEventListener('change', e => { s.defaultCond = e.target.value; save(); });
   $('#vib', view).addEventListener('change', e => { s.vibrate = e.target.checked; save(); });
