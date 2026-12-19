@@ -136,7 +136,6 @@
         }
 
         /* ---------- Barra e menu ManaVault ---------- */
-        html { overscroll-behavior-x: none; }
         body { padding-top: 0 !important; overflow-x: clip; }
         .mv-topbar { position: sticky; top: 0; z-index: 30; width: calc(100% + 2rem); margin: 0 -1rem 14px; display: flex; align-items: center; gap: 6px;
             padding: env(safe-area-inset-top, 0px) 10px 0; height: calc(56px + env(safe-area-inset-top, 0px));
@@ -1360,12 +1359,10 @@
             }, { passive: true });
             window.addEventListener('touchmove', e => {
                 if (!mode) return;
-                if (mode === 'block') { e.preventDefault(); return; }
                 const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
                 if (mode === 'wait') {
                     if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
-                    if (Math.abs(my) > Math.abs(mx)) { mode = null; return; }
-                    if (opening ? mx < 0 : mx > 0) { mode = opening ? null : 'block'; if (mode) e.preventDefault(); return; }
+                    if (Math.abs(my) > Math.abs(mx) || (opening ? mx < 0 : mx > 0)) { mode = null; return; }
                     mode = 'drag'; d.hidden = false; d.classList.add('open'); panel.style.transition = 'none'; d.style.transition = 'none';
                     w = panel.getBoundingClientRect().width;
                 }
