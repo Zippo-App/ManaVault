@@ -76,7 +76,8 @@ export function renderDecks(view) {
           <span class="tile-name">${esc(d.name)}</span><span class="tile-sub">${cnt}</span></a>`;
       return `<a class="row deck-row" href="#/deck/${d.id}">
           <span class="row-main"><span class="row-title">${esc(d.name)}</span>
-          <span class="row-sub">${cmd ? `${icon('deck')} ${esc(cmd.printedName || cmd.name)} · ` : ''}<span class="badge">${esc(d.format)}</span> <span class="muted">${cnt}</span></span></span>
+          <span class="row-sub"><span class="badge">${esc(d.format)}</span>${cmd ? ` <span class="cmd-name">${esc(cmd.printedName || cmd.name)}</span>` : ''}</span>
+          <span class="row-sub muted">${cnt}</span></span>
           <span class="row-side">${colorPips(deckColors(d))}</span></a>`;
     }).join('');
   };
@@ -228,7 +229,7 @@ export function renderDeck(view, id) {
     const n = counts(d);
     $('.deck-title', view).textContent = d.name;
     $('.deck-sub', view).innerHTML = `${esc(d.format)} · ${n.main} • ${n.side} • ${n.maybe} ${colorPips(deckColors(d))}`;
-    $('[data-act=zone]', view).innerHTML = `${icon('zone')}<small>${ZONES.find(z => z[0] === zoneTarget)[1]}</small>`;
+    $('[data-act=zone]', view).textContent = ZONES.find(z => z[0] === zoneTarget)[1];
     $('[data-act=view]', view).innerHTML = icon(mode === 'grid' ? 'list' : 'grid');
     lists.innerHTML = ZONES.map(([z, label]) => {
       let cards = d.cards.filter(c => c.zone === z);
@@ -239,10 +240,15 @@ export function renderDeck(view, id) {
       const body = mode === 'grid'
         ? `<div class="grid4 deck-grid">${cards.map(c => tileHtml(c)).join('')}</div>`
         : cards.map(c => rowHtml(c)).join('');
-      return `<section class="zone zone-drop" data-zone="${z}">
-        <h3 class="zone-h">${label} <span class="muted">${tot}</span></h3>
+      const closed = !!(d.collapsed && d.collapsed[z]);
+      return `<section class="zone zone-drop ${closed ? 'collapsed' : ''}" data-zone="${z}">
+        <button type="button" class="zone-h" data-toggle="${z}" aria-expanded="${!closed}">
+          <svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          ${label} <span class="muted">${tot}</span></button>
+        <div class="zone-body" ${closed ? 'hidden' : ''}>
         ${cmd ? `<div class="commander-slot"><small class="muted">Comandante</small>${mode === 'grid' ? `<div class="grid4 deck-grid">${tileHtml(cmd)}</div>` : rowHtml(cmd)}</div>` : ''}
         ${body || (cmd ? '' : '<p class="muted small zone-empty">Trascina qui le carte o aggiungile con la ricerca.</p>')}
+        </div>
       </section>`;
     }).join('');
     drawStats();
@@ -255,8 +261,7 @@ export function renderDeck(view, id) {
     <div class="deck-row-item" data-drag-id="${c.key}">
       <span class="handle" aria-label="Trascina">${icon('drag')}</span>
       <span class="qctl"><button data-dq="-1" data-key="${c.key}">${icon('minus')}</button><b>${c.qty}</b><button data-dq="1" data-key="${c.key}">${icon('plus')}</button></span>
-      <button class="dname" data-open="${c.key}">${esc(c.printedName || c.name)}</button>
-      ${mana(c.mana, 'small')}
+      <button class="dname" data-open="${c.key}"><span class="dn">${esc(c.printedName || c.name)}</span>${c.mana ? mana(c.mana, 'small') : ''}</button>
       ${ownedHtml(c)}
     </div>`;
   const tileHtml = c => `
@@ -341,6 +346,8 @@ export function renderDeck(view, id) {
       else c.qty = nq;
       return touch(d);
     }
+    const tg = e.target.closest('[data-toggle]');
+    if (tg) { d.collapsed = { ...(d.collapsed || {}), [tg.dataset.toggle]: !(d.collapsed && d.collapsed[tg.dataset.toggle]) }; save(); return; }
     const o = e.target.closest('[data-open]');
     if (o) return openDeckCard(d, o.dataset.open);
     const b = e.target.closest('[data-act]'); if (!b) return;

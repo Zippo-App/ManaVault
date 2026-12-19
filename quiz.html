@@ -136,7 +136,7 @@
         }
 
         /* ---------- Barra e menu ManaVault ---------- */
-        body { padding-top: 0 !important; }
+        body { padding-top: 0 !important; overflow-x: clip; }
         .mv-topbar { position: sticky; top: 0; z-index: 30; width: calc(100% + 2rem); margin: 0 -1rem 14px; display: flex; align-items: center; gap: 6px;
             padding: env(safe-area-inset-top, 0px) 10px 0; height: calc(56px + env(safe-area-inset-top, 0px));
             background: rgba(15, 16, 22, .88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid #30354a; }
@@ -1343,8 +1343,43 @@
         (function () {
             const d = document.getElementById('mvDrawer');
             document.getElementById('mvMenuBtn').addEventListener('click', () => { d.hidden = false; requestAnimationFrame(() => d.classList.add('open')); });
+            const close = () => { d.classList.remove('open'); setTimeout(() => d.hidden = true, 200); };
             d.addEventListener('click', e => {
-                if (e.target === d || e.target.closest('a')) { d.classList.remove('open'); setTimeout(() => d.hidden = true, 200); }
+                if (e.target === d || e.target.closest('a')) close();
+            });
+            // trascinando dal bordo sinistro si apre il menu, verso sinistra si chiude
+            const panel = d.querySelector('.mv-drawer');
+            let sx = 0, sy = 0, mode = null, opening = false, w = 0, dx = 0;
+            window.addEventListener('touchstart', e => {
+                if (e.touches.length !== 1) return;
+                const t = e.touches[0];
+                const isOpen = !d.hidden && d.classList.contains('open');
+                if (!isOpen && t.clientX > 30) return;
+                sx = t.clientX; sy = t.clientY; dx = 0; mode = 'wait'; opening = !isOpen;
+            }, { passive: true });
+            window.addEventListener('touchmove', e => {
+                if (!mode) return;
+                const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+                if (mode === 'wait') {
+                    if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+                    if (Math.abs(my) > Math.abs(mx) || (opening ? mx < 0 : mx > 0)) { mode = null; return; }
+                    mode = 'drag'; d.hidden = false; d.classList.add('open'); panel.style.transition = 'none'; d.style.transition = 'none';
+                    w = panel.getBoundingClientRect().width;
+                }
+                e.preventDefault();
+                dx = mx;
+                const pos = opening ? Math.min(0, -w + dx) : Math.min(0, dx);
+                panel.style.transform = `translateX(${pos}px)`;
+                d.style.background = `rgba(0,0,0,${0.55 * (1 + pos / w)})`;
+            }, { passive: false });
+            window.addEventListener('touchend', () => {
+                if (mode !== 'drag') { mode = null; return; }
+                mode = null;
+                const stop = ev => { ev.preventDefault(); ev.stopPropagation(); };
+                window.addEventListener('click', stop, { capture: true, once: true });
+                setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 400);
+                panel.style.transition = ''; d.style.transition = ''; panel.style.transform = ''; d.style.background = '';
+                if (opening ? dx > w * 0.3 : dx > -w * 0.3) d.classList.add('open'); else close();
             });
         })();
 

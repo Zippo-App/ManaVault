@@ -21,6 +21,48 @@ drawer.addEventListener('click', e => { if (e.target === drawer || e.target.clos
 
 $('#fab').addEventListener('click', () => openScanner());
 
+// Trascinando dal bordo sinistro verso il centro si apre il menu (e trascinando a sinistra si chiude)
+(() => {
+  const panel = $('.drawer', drawer);
+  let sx = 0, sy = 0, mode = null, opening = false, w = 0, dx = 0;
+  const busy = () => document.getElementById('scanner') || $('#modals').children.length;
+  window.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || busy()) return;
+    const t = e.touches[0];
+    const isOpen = !drawer.hidden && drawer.classList.contains('open');
+    if (!isOpen && t.clientX > 30) return;
+    sx = t.clientX; sy = t.clientY; dx = 0; mode = 'wait'; opening = !isOpen;
+  }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (!mode) return;
+    const t = e.touches[0];
+    const mx = t.clientX - sx, my = t.clientY - sy;
+    if (mode === 'wait') {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if (Math.abs(my) > Math.abs(mx) || (opening ? mx < 0 : mx > 0)) { mode = null; return; }
+      mode = 'drag';
+      drawer.hidden = false; drawer.classList.add('dragging', 'open');
+      w = panel.getBoundingClientRect().width;
+    }
+    e.preventDefault();
+    dx = mx;
+    const pos = opening ? Math.min(0, -w + dx) : Math.min(0, dx);
+    panel.style.transform = `translateX(${pos}px)`;
+    drawer.style.background = `rgba(0,0,0,${0.55 * (1 + pos / w)})`;
+  }, { passive: false });
+  window.addEventListener('touchend', () => {
+    if (mode !== 'drag') { mode = null; return; }
+    mode = null;
+    const stop = ev => { ev.preventDefault(); ev.stopPropagation(); };
+    window.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 400);
+    drawer.classList.remove('dragging');
+    panel.style.transform = ''; drawer.style.background = '';
+    const open = opening ? dx > w * 0.3 : dx > -w * 0.3;
+    if (open) drawer.classList.add('open'); else closeDrawer();
+  });
+})();
+
 let cleanup = null;
 function route() {
   const hash = location.hash || '#/home';
